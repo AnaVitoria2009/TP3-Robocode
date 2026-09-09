@@ -60,7 +60,21 @@ public class Fire extends Robot {
 		}
 		// Call scan again, before we turn the gun
 		scan();
+		
+		//testando como melhorar o tiro
+		double angulo = getHeading() + e.getBearing();
+		double armaGiro = angulo - getGunHeading();
+		armaGiro = normalizarAngulo(armaGiro);
+		turnGunRight(armaGiro);
+       fire(1); 
 	}
+	
+	public double normalizarAngulo(double angulo) {
+        while (angulo > 180) angulo -= 360;
+        while (angulo < -180) angulo += 360;
+        return angulo;
+    }
+
 
 	/**
 	 * Reacts to being hit by turning perpendicular to the incoming bullet and moving

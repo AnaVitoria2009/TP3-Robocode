@@ -28,9 +28,9 @@ public class Lily extends AdvancedRobot
 
 		// Robot main loop
 		while(true) {
-			setAhead(75);
-			setTurnRight(90);
-			setTurnRadarRight(360);
+			setAhead(180);
+			setTurnRight(20);
+			setTurnRadarRight(10);
 			execute();
 		}
 	}
@@ -45,13 +45,13 @@ public class Lily extends AdvancedRobot
 		setTurnGunRight(bearing);
 
 		if (distance < 150) {
-			fire(3);
+			setFire(3);
 		}
 		else if (distance < 300) {
-			fire(2);
+			setFire(2);
 		}
 		else {
-			fire(1);
+			setFire(1);
 		}
 		if (distance < 100) {
 			reverseDirection();
@@ -62,10 +62,10 @@ public class Lily extends AdvancedRobot
 	//codigo do crazy para teste
 	public void reverseDirection() {
 		if (movingForward) {
-			setBack(40000);
+			setBack(400);
 			movingForward = false;
 		} else {
-			setAhead(40000);
+			setAhead(400);
 			movingForward = true;
 		}
 	}
@@ -77,9 +77,20 @@ public class Lily extends AdvancedRobot
 			reverseDirection();
 		}
 		
-		if (e.getBearing() > -90 && e.getBearing() < 90) {
-			fire(3);
+		if (e.getBearing() > -180 && e.getBearing() < 180) {
+			setFire(3);
+			setBack(400);
 		}
+	}
+	
+	//testando por curiosidade
+	@Override
+	public void onWin(WinEvent e){
+		for (int i = 0; i < 5; i++) {
+            turnRight(36);     
+            turnLeft(36);
+            turnGunRight(360);
+        }
 	}
 	
 	/**
