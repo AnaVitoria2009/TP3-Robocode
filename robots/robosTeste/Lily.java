@@ -1,19 +1,12 @@
 package robosTeste;
 import robocode.*;
 import java.awt.*;
-//import java.awt.Color;
+import robocode.util.Utils;
 
-// API help : https://robocode.sourceforge.io/docs/robocode/robocode/Robot.html
-
-/**
- * Lily - a robot by (your name here)
- */
 public class Lily extends AdvancedRobot
 {
 	boolean movingForward = true;
-	/**
-	 * run: Lily's default behavior
-	 */
+
 	public void run() {
 		// Set colors
 		setBodyColor(new Color(233, 66, 255));
@@ -22,12 +15,18 @@ public class Lily extends AdvancedRobot
 		setBulletColor(new Color(252, 154, 28));
 		setScanColor(new Color(247, 188, 84));
 		
-		setAdjustGunForRobotTurn(true);
 		setAdjustRadarForGunTurn(true);
-
-
+		setAdjustRadarForRobotTurn(true);
+			
+		
+			
 		// Robot main loop
 		while(true) {
+			//codigo de maups.github apenas para compreender estrategias
+			if(getRadarTurnRemaining() == 0.0){
+				setTurnRadarRight(Double.POSITIVE_INFINITY);
+			}
+			
 			setAhead(180);
 			setTurnRight(20);
 			setTurnRadarRight(10);
@@ -35,30 +34,27 @@ public class Lily extends AdvancedRobot
 		}
 	}
 
-	/**
-	 * onScannedRobot: What to do when you see another robot
-	 */
 	public void onScannedRobot(ScannedRobotEvent e) {
-		double bearing = e.getBearing();
-		double distance = e.getDistance();
-		setTurnRadarRight(bearing);
-		setTurnGunRight(bearing);
+		//codigo de maups.github apenas para compreender estrategias
+		shoot(e);
+		double angleToEnemy = getHeadingRadians() + e.getBearingRadians(); 
 
-		if (distance < 150) {
-			setFire(3);
-		}
-		else if (distance < 300) {
-			setFire(2);
-		}
-		else {
-			setFire(1);
-		}
-		if (distance < 100) {
-			reverseDirection();
-		}
+		double turnToEnemy = Utils.normalRelativeAngle(angleToEnemy - getRadarHeadingRadians());
+		
+		double extraTurn = Math.atan(36.0 / e.getDistance()) * (turnToEnemy >= 0 ? 1 : -1); 
+
+		setTurnRadarRightRadians ( turnToEnemy + extraTurn ) ;
 	}
 
-
+	//codigo de maups.github apenas para compreender estrategias
+	public void shoot(ScannedRobotEvent e){
+		double absoluteBearing = e.getBearingRadians() + getHeadingRadians();
+		double gunTurn = absoluteBearing - getGunHeadingRadians();
+		double future = e.getVelocity() * Math.sin(e.getHeadingRadians() - absoluteBearing) / Rules.getBulletSpeed(1);
+		setTurnGunRightRadians(Utils.normalRelativeAngle(gunTurn + future));
+		setFire(1.0);
+	}
+	
 	//codigo do crazy para teste
 	public void reverseDirection() {
 		if (movingForward) {
@@ -72,14 +68,12 @@ public class Lily extends AdvancedRobot
 	
 	//codigo do crazy para teste
 	public void onHitRobot(HitRobotEvent e) {
-		// Only reverse if we initiated the collision
 		if (e.isMyFault()) {
 			reverseDirection();
 		}
 		
 		if (e.getBearing() > -180 && e.getBearing() < 180) {
-			setFire(3);
-			setBack(400);
+			setFire(3.0);
 		}
 	}
 	
@@ -93,19 +87,13 @@ public class Lily extends AdvancedRobot
         }
 	}
 	
-	/**
-	 * onHitByBullet: What to do when you're hit by a bullet
-	 */
 	public void onHitByBullet(HitByBulletEvent e) {
 		reverseDirection();
-		setTurnRight(45);
+		setTurnRight(180);
 	}
-	
-	/**
-	 * onHitWall: What to do when you hit a wall
-	 */
+
 	public void onHitWall(HitWallEvent e) {
-		// Replace the next line with any behavior you would like
+
 		reverseDirection();
 		setTurnRight(90);
 	}	
