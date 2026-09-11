@@ -1,3 +1,5 @@
+package robosTeste;
+
 import robocode.*;
 import java.awt.Color;
 

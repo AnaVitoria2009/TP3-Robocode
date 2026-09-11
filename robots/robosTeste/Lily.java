@@ -15,10 +15,9 @@ public class Lily extends AdvancedRobot
 		setBulletColor(new Color(252, 154, 28));
 		setScanColor(new Color(247, 188, 84));
 		
-		setAdjustRadarForGunTurn(true);
-		setAdjustRadarForRobotTurn(true);
-			
-		
+		setAdjustRadarForGunTurn(true); 
+		setAdjustRadarForRobotTurn(true); 
+		setAdjustGunForRobotTurn(true);
 			
 		// Robot main loop
 		while(true) {
@@ -29,7 +28,6 @@ public class Lily extends AdvancedRobot
 			
 			setAhead(180);
 			setTurnRight(20);
-			setTurnRadarRight(10);
 			execute();
 		}
 	}
@@ -49,10 +47,33 @@ public class Lily extends AdvancedRobot
 	//codigo de maups.github apenas para compreender estrategias
 	public void shoot(ScannedRobotEvent e){
 		double absoluteBearing = e.getBearingRadians() + getHeadingRadians();
-		double gunTurn = absoluteBearing - getGunHeadingRadians();
-		double future = e.getVelocity() * Math.sin(e.getHeadingRadians() - absoluteBearing) / Rules.getBulletSpeed(1);
-		setTurnGunRightRadians(Utils.normalRelativeAngle(gunTurn + future));
-		setFire(1.0);
+		
+		//testando estrategia de tiro
+		double potenciaTiro;
+		if(e.getDistance() < 150){
+			potenciaTiro = 3;
+		} else if(e.getDistance() < 300){
+			potenciaTiro = 2;
+		} else {
+			potenciaTiro = 1;
+		}
+		
+		double futuroX = getX() + Math.sin(absoluteBearing) * e.getDistance; 
+		double futuroY = getY() + Math.cos(absoluteBearing) * e.getDistance; 
+		
+		futuroX += Math.sin(e.getHeadingRadians()) * e.getVelocity() * tempo; 
+		futuroY += Math.cos(e.getHeadingRadians()) * e.getVelocity() * tempo; 
+		
+		double anguloFuturo = Math.atan2(futuroX - getX(), futuroY - getY());
+		double velocidadeBala = Rules.getBulletSpeed(potenciaTiro);
+		double tempo = e.getDistance / velocidadeBala;
+
+		double gunTurn = Utils.normalRelativeAngle(anguloFuturo-getGunHeadingRadians());
+		setTurnGunRightRadians(gunTurn);
+		
+		if (getGunHeat() == 0 && Math.abs(gunTurn) < Math.toRadians(5)) { 
+		setFire(potencia); 
+		}
 	}
 	
 	//codigo do crazy para teste
@@ -81,9 +102,10 @@ public class Lily extends AdvancedRobot
 	@Override
 	public void onWin(WinEvent e){
 		for (int i = 0; i < 5; i++) {
-            turnRight(36);     
-            turnLeft(36);
-            turnGunRight(360);
+           turnRight(36);     
+           turnLeft(36);
+           turnGunRight(360);
+			execute();
         }
 	}
 	
