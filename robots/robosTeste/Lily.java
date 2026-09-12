@@ -26,8 +26,17 @@ public class Lily extends AdvancedRobot
 				setTurnRadarRight(Double.POSITIVE_INFINITY);
 			}
 			
+			// tentando movimento alternado
 			setAhead(180);
 			setTurnRight(20);
+			execute();
+			
+			setAhead(360);
+			setTurnRight(40);
+			execute();
+			
+			setAhead(240);
+			setTurnRight(60);
 			execute();
 		}
 	}
@@ -58,21 +67,22 @@ public class Lily extends AdvancedRobot
 			potenciaTiro = 1;
 		}
 		
-		double futuroX = getX() + Math.sin(absoluteBearing) * e.getDistance; 
-		double futuroY = getY() + Math.cos(absoluteBearing) * e.getDistance; 
+		double futuroX = getX() + Math.sin(absoluteBearing) * e.getDistance(); 
+		double futuroY = getY() + Math.cos(absoluteBearing) * e.getDistance(); 
 		
+		double velocidadeBala = Rules.getBulletSpeed(potenciaTiro);
+		double tempo = e.getDistance() / velocidadeBala;
+
 		futuroX += Math.sin(e.getHeadingRadians()) * e.getVelocity() * tempo; 
 		futuroY += Math.cos(e.getHeadingRadians()) * e.getVelocity() * tempo; 
 		
 		double anguloFuturo = Math.atan2(futuroX - getX(), futuroY - getY());
-		double velocidadeBala = Rules.getBulletSpeed(potenciaTiro);
-		double tempo = e.getDistance / velocidadeBala;
 
 		double gunTurn = Utils.normalRelativeAngle(anguloFuturo-getGunHeadingRadians());
 		setTurnGunRightRadians(gunTurn);
 		
 		if (getGunHeat() == 0 && Math.abs(gunTurn) < Math.toRadians(5)) { 
-		setFire(potencia); 
+		setFire(potenciaTiro); 
 		}
 	}
 	
