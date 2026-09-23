@@ -6,18 +6,27 @@ import robocode.util.Utils;
 
 public class Carolanas extends AdvancedRobot {
 
-    // Direção atual de movimento lateral (1 = um lado, -1 = o lado oposto).
-    // Usada tanto na esquiva quanto no movimento padrão.
+    private static final int PROCURANDO = 0;
+    private static final int PAREDE = 1;
+    private static final int VOLTA = 2;
+    private static final int CENTRO = 3;
+    private static final int ATAQUE = 4;
+    private static final int TORNEIO = 5;
+
+    private int estado = PROCURANDO;
+
+    private boolean achouAlisson = false;
+    private boolean terminouVolta = false;
+
     private int direcao = 1;
+    private long ultimoTurno = 0;
+	private double energiaAnterior = 100;
+	
+	//Para o torneio
+	private String alvoAtual = null;
 
-    // Controle da sequência obrigatória do alisson (etapa 1): só roda UMA vez,
-    // e não trava o combate geral contra o resto do tempo/outros robôs.
-    private boolean sequenciaAlissonFeita = false;
-    private boolean fazendoSequencia = false;
-
-    // Priorização de alvo mais próximo dentro do mesmo giro de radar.
-    private long ultimoTick = -1;
-    private double menorDistanciaNoTick = Double.MAX_VALUE;
+    // distância da área protegida
+    private double distanciaBorda;
 
     private double getBorda() {
         return getSentryBorderSize() + 18;
@@ -32,102 +41,135 @@ public class Carolanas extends AdvancedRobot {
         setBulletColor(new Color(252, 154, 28));
         setScanColor(new Color(247, 188, 84));
 
+        // corpo, canhão e radar independentes
         setAdjustRadarForGunTurn(true);
         setAdjustRadarForRobotTurn(true);
         setAdjustGunForRobotTurn(true);
 
+        // distância segura da Border Guard
+        distanciaBorda = getSentryBorderSize() + 20;
+
+        // radar girando continuamente
         setTurnRadarRight(Double.POSITIVE_INFINITY);
 
-        // Combate e movimento sempre ativos, com ou sem o alisson na arena.
+        if (getOthers() > 3) {
+            estado = TORNEIO;
+        } else {
+            estado = PROCURANDO;
+        }
+
         while (true) {
-            if (getRadarTurnRemaining() == 0.0) {
-                setTurnRadarRight(360);
+
+            switch (estado) {
+
+                case PROCURANDO:
+                    procurarAlisson();
+                    break;
+
+                case PAREDE:
+                    localizarParede();
+                    estado = VOLTA;
+                    break;
+
+                case VOLTA:
+                    darVolta();
+                    terminouVolta = true;
+                    estado = CENTRO;
+                    break;
+
+                case CENTRO:
+                    irCentro();
+                    estado = PROCURANDO;
+                    break;
+
+                case ATAQUE:
+                    break;
+
+                case TORNEIO:
+                   if (getRadarTurnRemaining() == 0.0) {
+                       setTurnRadarRight(360);
+					}
+					if (getVelocity() == 0) {
+                        setAhead(100 * direcao);
+                  }
+                  break;
             }
-            movimentoPadrao();
+
             execute();
         }
     }
 
-    // Movimento usado quando não há nenhum robô mirado no momento
-    private void movimentoPadrao() {
-        if (getVelocity() == 0 && getDistanceRemaining() == 0 && !fazendoSequencia) {
+    private void procurarAlisson() {
+		//so manda girar se o radar estiver parado
+		if (getRadarTurnRemaining() == 0.0) {
+			setTurnRadarRight(360);
+    	}
+	}
 
-            double centroX = getBattleFieldWidth() / 2 - getX();
-            double centroY = getBattleFieldHeight() / 2 - getY();
-            double distCentro = Math.hypot(centroX, centroY);
+	@Override
+    public void onScannedRobot(ScannedRobotEvent e) {
+        boolean eAlisson = e.getName().startsWith("lp2.alisson") || e.getName().contains("alisson");
 
-            //se estiver longe do centro da arena, anda em direção a ele
-            if (distCentro > 100) {
-                double anguloCentro = Math.toDegrees(Math.atan2(centroX, centroY));
-                setTurnRight(Utils.normalRelativeAngleDegrees(anguloCentro - getHeading()));
-                setAhead(Math.min(distCentro, 150));
+        if (estado == TORNEIO) {
+            
+            if (alvoAtual == null) {
+                alvoAtual = e.getName();
+            }
 
-                //se já estiver perto do centro, circula devagar em vez de parar,
-                //invertendo a direção quando se aproxima demais da borda
-            } else {
-                double margem = getSentryBorderSize() + 30;
-                double movimento = 100 * direcao;
+            
+            if (e.getName().equals(alvoAtual)) {
+                
+                double anguloRadar = Utils.normalRelativeAngle(getHeadingRadians() + e.getBearingRadians() - getRadarHeadingRadians());
+                setTurnRadarRightRadians(anguloRadar * 1.9);
 
-                double preX = getX() + Math.sin(getHeadingRadians()) * movimento;
-                double preY = getY() + Math.cos(getHeadingRadians()) * movimento;
+                esquivar(e);
+                atacar(e);
+            }
+        } else if (eAlisson) {
+            
+            double anguloRadar = Utils.normalRelativeAngle(getHeadingRadians() + e.getBearingRadians() - getRadarHeadingRadians());
+            setTurnRadarRightRadians(anguloRadar * 1.9);
 
-                // Inverte a direção antes de bater na parede, prevendo a
-                // posição futura em vez de reagir só depois de bater.
-                if (preX < margem || preX > getBattleFieldWidth() - margem ||
-                    preY < margem || preY > getBattleFieldHeight() - margem) {
-                    direcao *= -1;
-                    setTurnRight(45);
-                }
-                setAhead(100 * direcao);
+            if (!terminouVolta && estado == PROCURANDO) {
+                estado = PAREDE;
+            } else if (terminouVolta) {
+                estado = ATAQUE;
+                atacar(e);
             }
         }
     }
 
-    @Override
-    public void onScannedRobot(ScannedRobotEvent e) {
+    public void achaAlisson(ScannedRobotEvent e) {
 
-        // Priorização de alvo mais próximo no mesmo giro de radar.
-        if (getTime() != ultimoTick) {
-            ultimoTick = getTime();
-            menorDistanciaNoTick = Double.MAX_VALUE;
-        }
-        if (e.getDistance() > menorDistanciaNoTick) {
-            return;
-        }
-        menorDistanciaNoTick = e.getDistance();
-
-        // Radar lock: mantém o radar sempre apontado pro inimigo visto
-        // Recalcula o ângulo absoluto até o inimigo e gira o radar até lá,
-        // multiplicando por 1.9 pra "ultrapassar" um pouco e reengatar
-        // rápido caso o inimigo esteja se movendo.
-        double anguloRadar = Utils.normalRelativeAngle(
-                getHeadingRadians() + e.getBearingRadians() - getRadarHeadingRadians()
-        );
-        setTurnRadarRightRadians(anguloRadar * 1.9);
-
-        boolean eAlisson = e.getName().startsWith("lp2.alisson") || e.getName().contains("alisson");
-
-        // Etapa 1
-        if (eAlisson && !sequenciaAlissonFeita) {
-            fazendoSequencia = true;
-            localizarParede();
-            darVolta();
-            irCentro();
-            sequenciaAlissonFeita = true;
-            fazendoSequencia = false;
-            return; 
-        }
-
-        // Combate geral é sempre ativo contra qualquer robô, alisson incluso,
-        // independente de quantos outros robôs existem na arena.
-        esquivar(e);
-        atacar(e);
+       if (!terminouVolta && estado == PROCURANDO) {
+	   		estado = PAREDE;
+		} else if (terminouVolta) {
+			estado = ATAQUE;
+			atacar(e);
+		}
+           
     }
+	
+	//Quando o inimigo morre, limpa a mira
+	@Override
+    public void onRobotDeath(RobotDeathEvent e) {
+        if (e.getName().equals(alvoAtual)) {
+            alvoAtual = null;
+        }
+    }
+	
+	private void esquivar(ScannedRobotEvent e) {
+        setTurnRightRadians(e.getBearingRadians() + Math.PI / 2);
 
-    private void esquivar(ScannedRobotEvent e) {
-        setTurnRightRadians(e.getBearingRadians() + Math.PI / 2 * direcao);
+        // Energy Drop Dodge
+        double variacaoEnergia = energiaAnterior - e.getEnergy();
+        if (variacaoEnergia > 0 && variacaoEnergia <= 3) {
+            direcao *= -1;
+        }
+        energiaAnterior = e.getEnergy();
 
-        double margem = getSentryBorderSize() + 30;
+        // Wall Avoidance
+        double margem = getBorda() + 15;
         double movimento = 130 * direcao;
 
         double preX = getX() + Math.sin(getHeadingRadians()) * movimento;
@@ -139,107 +181,165 @@ public class Carolanas extends AdvancedRobot {
         }
 
         setAhead(130 * direcao);
-
-        if (Math.random() > 0.9) {
-            direcao *= -1;
-        }
     }
 
-    public void localizarParede() {
-        double esquerda = getX();
-        double direita = getBattleFieldWidth() - getX();
-        double baixo = getY();
-        double cima = getBattleFieldHeight() - getY();
-
+	public void localizarParede() {
+        double esquerda = getX(), direita = getBattleFieldWidth() - getX();
+        double baixo = getY(), cima = getBattleFieldHeight() - getY();
         double paredeProxima = Math.min(Math.min(esquerda, direita), Math.min(baixo, cima));
         double borda = getBorda();
 
-        if (paredeProxima == esquerda) {
-            turnRight(Utils.normalRelativeAngleDegrees(270 - getHeading()));
-            ahead(esquerda - borda);
-        } else if (paredeProxima == direita) {
-            turnRight(Utils.normalRelativeAngleDegrees(90 - getHeading()));
-            ahead(direita - borda);
-        } else if (paredeProxima == baixo) {
-            turnRight(Utils.normalRelativeAngleDegrees(180 - getHeading()));
-            ahead(baixo - borda);
-        } else if (paredeProxima == cima) {
-            turnRight(Utils.normalRelativeAngleDegrees(0 - getHeading()));
-            ahead(cima - borda);
-        }
+        if (paredeProxima == esquerda) { turnRight(Utils.normalRelativeAngleDegrees(270 - getHeading())); ahead(esquerda - borda); }
+        else if (paredeProxima == direita) { turnRight(Utils.normalRelativeAngleDegrees(90 - getHeading())); ahead(direita - borda); }
+        else if (paredeProxima == baixo) { turnRight(Utils.normalRelativeAngleDegrees(180 - getHeading())); ahead(baixo - borda); }
+        else if (paredeProxima == cima) { turnRight(Utils.normalRelativeAngleDegrees(0 - getHeading())); ahead(cima - borda); }
     }
 
     public void darVolta() {
+
         double borda = getBorda();
-        double largura = getBattleFieldWidth() - (borda * 2);
-        double altura = getBattleFieldHeight() - (borda * 2);
+
+        double largura =
+                getBattleFieldWidth() - (borda * 2);
+
+        double altura =
+                getBattleFieldHeight() - (borda * 2);
 
         turnRight(90);
 
         double distAteCanto;
+
         if (Math.abs(getHeading() - 0) < 45) {
-            distAteCanto = (getBattleFieldHeight() - borda) - getY();
+
+            distAteCanto =
+                    (getBattleFieldHeight() - borda)
+                    - getY();
+
         } else if (Math.abs(getHeading() - 180) < 45) {
-            distAteCanto = getY() - borda;
+
+            distAteCanto =
+                    getY() - borda;
+
         } else if (Math.abs(getHeading() - 90) < 45) {
-            distAteCanto = (getBattleFieldWidth() - borda) - getX();
+
+            distAteCanto =
+                    (getBattleFieldWidth() - borda)
+                    - getX();
+
         } else {
-            distAteCanto = getX() - borda;
+
+            distAteCanto =
+                    getX() - borda;
         }
 
         ahead(distAteCanto);
 
         for (int i = 0; i < 2; i++) {
+
             turnRight(90);
-            ahead(getHeading() % 180 == 0 ? altura : largura);
+
+            if (getHeading() % 180 == 0) {
+
+                ahead(altura);
+
+            } else {
+
+                ahead(largura);
+            }
+
             turnRight(90);
-            ahead(getHeading() % 180 == 0 ? altura : largura);
+
+            if (getHeading() % 180 == 0) {
+
+                ahead(altura);
+
+            } else {
+
+                ahead(largura);
+            }
         }
 
         ahead(distAteCanto);
     }
 
     public void irCentro() {
-        double centroX = getBattleFieldWidth() / 2;
-        double centroY = getBattleFieldHeight() / 2;
-        double distanciaX = centroX - getX();
-        double distanciaY = centroY - getY();
 
-        double angulo = Math.toDegrees(Math.atan2(distanciaX, distanciaY));
-        turnRight(Utils.normalRelativeAngleDegrees(angulo - getHeading()));
-        ahead(Math.hypot(distanciaX, distanciaY));
+        double centroX =
+                getBattleFieldWidth() / 2;
+
+        double centroY =
+                getBattleFieldHeight() / 2;
+
+        double distanciaX =
+                centroX - getX();
+
+        double distanciaY =
+                centroY - getY();
+
+        double angulo =
+                Math.toDegrees(
+                    Math.atan2(
+                        distanciaX,
+                        distanciaY
+                    )
+                );
+
+        turnRight(
+            Utils.normalRelativeAngleDegrees(
+                angulo - getHeading()
+            )
+        );
+
+        ahead(
+            Math.hypot(
+                distanciaX,
+                distanciaY
+            )
+        );
     }
 
     public void atacar(ScannedRobotEvent e) {
-        double absoluteBearing = getHeadingRadians() + e.getBearingRadians();
-
-        double forcaTiro = Math.min(400 / Math.max(e.getDistance(), 1), 3);
-        double velocidadeBala = 20 - (3 * forcaTiro);
-
-        double anguloPrevisao = (e.getVelocity() * Math.sin(e.getHeadingRadians() - absoluteBearing)) / velocidadeBala;
-        double virarArma = Utils.normalRelativeAngle(absoluteBearing - getGunHeadingRadians() + anguloPrevisao);
-        setTurnGunRightRadians(virarArma);
-
-        if (getGunHeat() == 0 && Math.abs(virarArma) < 0.1) {
+		
+		//estratégia:Linear Targeting (Mira Preditiva)
+       double absoluteBearing = getHeadingRadians() + e.getBearingRadians();
+		
+		double forcaTiro = Math.min(400 / Math.max(e.getDistance(), 1), 3);
+       double velocidadeBala = 20 - (3 * forcaTiro);
+	   
+		double anguloPrevisao = (e.getVelocity() * Math.sin(e.getHeadingRadians() - absoluteBearing)) / velocidadeBala;
+    
+		double virarArma = Utils.normalRelativeAngle(absoluteBearing - getGunHeadingRadians() + anguloPrevisao);
+       setTurnGunRightRadians(virarArma);
+	   
+		if (getGunHeat() == 0 && Math.abs(virarArma) < 0.1) {
             setFire(forcaTiro);
-        }
-    }
-
-    @Override
+       }
+	   
+	}
+	
+	@Override
     public void onHitByBullet(HitByBulletEvent e) {
-        direcao *= -1;
-        setAhead(100 * direcao);
-        setTurnRight(45);
+		direcao *= -1;
     }
 
+    //bateu em outro robo
     @Override
     public void onHitRobot(HitRobotEvent e) {
-        setFire(3);
-        setBack(80);
+        direcao *= -1;
     }
+	
+	//Caso seja empurado pra parede
+	@Override
+    public void onHitWall(HitWallEvent e) {
+        // Failsafe caso seja empurrada para a parede
+        direcao *= -1;
+    }
+
+   //quando vencer
 
     @Override
     public void onWin(WinEvent e) {
+
         setTurnRight(360);
         setTurnGunRight(360);
     }
