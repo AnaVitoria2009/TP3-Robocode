@@ -69,7 +69,7 @@ public class Carolanas extends AdvancedRobot {
             estado = 5;
 		}
 
-        if (estado == 5) {
+        if (estado == 5 && !e.getName().contains("Border") && !e.isSentryRobot()) {
             double distancia = e.getDistance();
             if (alvoAtual.equals("") || e.getName().equals(alvoAtual) || distancia < menorDistancia - 50) {
                 menorDistancia = distancia;
