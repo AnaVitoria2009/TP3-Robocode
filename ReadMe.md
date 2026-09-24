@@ -1,3 +1,6 @@
+Este trabalho foi desenvolvido como o 3º Trabalho Prático da disciplina de Linguagem de Programação II, do 3º ano do curso técnico em Informática do Centro Federal de Educação Tecnológica de Minas Gerais (CEFET-MG), Campus Contagem,  lecionado pelo professor Alisson Rodrigo dos Santos. A atividade tem como tema o desenvolvimento de um desenvolvimento de um agente autônomo para a plataforma Robocode, explorando conceitos fundamentais de Programação Orientada a Objetos (POO), modelagem de software, herança, polimorfismo e tomada de decisão baseada em estados. Acesse o relatório completo: [Relatorio-Robocode.pdf](https://github.com/user-attachments/files/32589913/Relatorio-Robocode.pdf)
+
+
 ## ReadMe for Robocode
 
 Updated 29-Jul-2021 by Flemming N. Larsen
